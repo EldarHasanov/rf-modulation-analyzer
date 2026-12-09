@@ -1,0 +1,42 @@
+# Docker Compose run, 2026-12-08 21:43, Docker version 29.5.2, build 79eb04c, Docker Compose version v5.1.4
+$ docker compose up --build -d && python tests/smoke.py
+PASS gateway health 
+PASS web UI 
+PASS analysis BPSK BPSK
+PASS persist BPSK 
+PASS analysis QPSK QPSK
+PASS persist QPSK 
+PASS analysis 8PSK 8PSK
+PASS persist 8PSK 
+PASS analysis 16QAM 16QAM
+PASS persist 16QAM 
+PASS invalid modulation 
+PASS invalid count 
+PASS missing id 
+13 checks passed
+
+$ docker compose stop classifier
+ Container rfma-classifier-1 Stopped 
+$ python demo.py QPSK 25
+HTTP 503 {"error": "classifier unavailable"}
+$ python demo.py QPSK 25
+HTTP 503 {"error": "classifier unavailable"}
+$ python demo.py QPSK 25
+HTTP 503 {"error": "classifier unavailable"}
+$ python demo.py QPSK 25
+HTTP 503 {"error": "classifier circuit open"}
+$ docker compose start classifier && sleep 6
+ Container rfma-classifier-1 Started 
+$ python demo.py QPSK 25
+  "prediction": "QPSK",
+Saved result verified: True
+$ docker compose restart results
+ Container rfma-results-1 Started 
+$ GET /v1/analyses/c7d7ecbb-4203-458d-bd18-4ee68f0874a9
+200
+
+$ docker compose up -d --scale classifier=2 && python tests/smoke.py
+13 checks passed
+$ 12 x python demo.py QPSK 20; count POST /v1/predictions per replica
+16 new prediction requests: classifier-1 = 11, classifier-2 = 5
+$ docker compose up -d --scale classifier=1

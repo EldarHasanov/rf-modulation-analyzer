@@ -1,0 +1,18 @@
+digraph G {
+ graph [rankdir=TB,bgcolor=white,pad=.15,nodesep=.32,ranksep=.48]; node [shape=box,style="rounded,filled",fillcolor="#eaf0f5",fontname="DejaVu Sans",fontsize=11,margin=".13,.10"]; edge [fontname="DejaVu Sans",fontsize=10,color="#42566b"];
+ client [label="Браузер (Web UI)
+CLI: demo.py, tests",fillcolor=white];
+ subgraph cluster_net {label="Docker Compose • приватна мережа • DNS за іменами"; fontname="DejaVu Sans"; color="#72879a"; style=rounded;
+ gw [label="gateway :8000\nAPI + оркестратор\nCircuit breaker"];
+ sig [label="signal :8000\nгенератор IQ"];
+ cl [label="classifier :8000\nознаки + центроїди",fillcolor="#e7f2e9"];
+ res [label="results :8000\nзапис / читання"];
+ db [shape=cylinder,label="SQLite\nresults_data volume",fillcolor="#f5f1e8"];
+ {rank=same; sig;cl;res;}
+ gw -> sig [label="HTTP/JSON"];
+ gw -> cl [label="HTTP/JSON"];
+ gw -> res [label="HTTP/JSON"];
+ res -> db [label="SQL"];
+ }
+ client -> gw [label="localhost:8080 → 8000"];
+}

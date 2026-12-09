@@ -1,0 +1,13 @@
+digraph G {
+ graph [rankdir=TB,bgcolor=white,pad=.15,nodesep=.35,ranksep=.55]; node [shape=box,style="rounded,filled",fillcolor="#eaf0f5",fontname="DejaVu Sans",fontsize=12,margin=".15,.12"]; edge [fontname="DejaVu Sans",fontsize=10,color="#42566b"];
+ user [label="Дослідник",fillcolor="#ffffff"];
+ exp [label="Керування експериментом\nExperiment\nAnalysisRequest, AnalysisRun"];
+ sig [label="Моделювання сигналу\nSignal\nSignalSpec, IQBlock",fillcolor="#f5f1e8"];
+ cl [label="Розпізнавання\nClassification (core)\nFeatureVector, Prediction",fillcolor="#e7f2e9"];
+ res [label="Облік результатів\nResults\nAnalysisResult",fillcolor="#f5f1e8"];
+ user -> exp [label="запит / результат",dir=both];
+ exp -> sig [label="D → U: OHS/PL\nспецифікація → IQ"];
+ exp -> cl [label="D → U: OHS/PL\nIQ → прогноз"];
+ exp -> res [label="D → U: OHS/PL\nзапис / читання"];
+ {rank=same; sig; cl; res;}
+}

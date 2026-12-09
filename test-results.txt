@@ -1,0 +1,22 @@
+# python tests/local.py (four local HTTP processes, no Docker)
+PASS gateway health 
+PASS web UI 
+PASS analysis BPSK BPSK
+PASS persist BPSK 
+PASS analysis QPSK QPSK
+PASS persist QPSK 
+PASS analysis 8PSK 8PSK
+PASS persist 8PSK 
+PASS analysis 16QAM 16QAM
+PASS persist 16QAM 
+PASS invalid modulation 
+PASS invalid count 
+PASS missing id 
+13 checks passed
+PASS outage 1 classifier unavailable
+PASS outage 2 classifier unavailable
+PASS outage 3 classifier unavailable
+PASS breaker open classifier circuit open
+PASS half-open recovery 
+PASS persistence after restart 
+19 integration checks passed (local HTTP processes)

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RFMA — RF Modulation Analyzer</title>
+<style>
+  :root { --bg:#f4f6f8; --card:#fff; --ink:#1d2d3c; --muted:#5d6f80; --line:#d9e0e6;
+          --accent:#2f6690; --ok:#2e7d4f; --okbg:#e6f3ea; --bad:#b3261e; --badbg:#fbe9e7; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--ink); color:#fff; padding:14px 24px; display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:19px; font-weight:600; }
+  header span { color:#b7c4d0; font-size:13px; }
+  main { max-width:980px; margin:22px auto; padding:0 16px; display:grid; grid-template-columns:320px 1fr; gap:18px; }
+  @media (max-width:760px) { main { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px; }
+  .card h2 { margin:0 0 14px; font-size:15px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  label { display:block; font-size:13px; color:var(--muted); margin:12px 0 5px; }
+  select, input { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:6px; font:inherit; color:var(--ink); background:#fff; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .snr { display:flex; gap:10px; align-items:center; } .snr input[type=range] { flex:1; padding:0; } .snr output { min-width:58px; text-align:right; font-variant-numeric:tabular-nums; }
+  button { margin-top:16px; width:100%; padding:10px; border:0; border-radius:6px; background:var(--accent); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:wait; }
+  button.secondary { background:#fff; color:var(--accent); border:1px solid var(--accent); margin-top:8px; }
+  .side { display:flex; flex-direction:column; gap:18px; }
+  .empty { color:var(--muted); }
+  .verdict { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .pred { font-size:38px; font-weight:700; letter-spacing:.02em; }
+  .badge { padding:4px 10px; border-radius:999px; font-size:13px; font-weight:600; }
+  .badge.ok { background:var(--okbg); color:var(--ok); } .badge.bad { background:var(--badbg); color:var(--bad); }
+  dl { display:grid; grid-template-columns:max-content 1fr; gap:6px 16px; margin:16px 0 0; font-size:14px; }
+  dt { color:var(--muted); } dd { margin:0; font-variant-numeric:tabular-nums; word-break:break-all; }
+  .bar { height:8px; background:#e8edf1; border-radius:4px; margin-top:4px; } .bar i { display:block; height:100%; background:var(--accent); border-radius:4px; }
+  .error { background:var(--badbg); color:var(--bad); border:1px solid #f1c3bd; border-radius:8px; padding:12px 14px; }
+  .error b { display:block; font-size:16px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:500; font-size:13px; }
+  tr.click { cursor:pointer; } tr.click:hover { background:#f0f4f7; }
+  .mono { font-family:ui-monospace,Consolas,monospace; font-size:13px; }
+  .note { color:var(--muted); font-size:12.5px; margin-top:12px; }
+  .wide { grid-column:1 / -1; }
+</style>
+</head>
+<body>
+<header><h1>RF Modulation Analyzer</h1><span>gateway → signal → classifier → results</span></header>
+<main>
+  <div class="side">
+    <form class="card" id="run">
+      <h2>Новий експеримент</h2>
+      <label for="mod">Модуляція (істинний клас)</label>
+      <select id="mod"><option>BPSK</option><option selected>QPSK</option><option>8PSK</option><option>16QAM</option></select>
+      <label for="snr">SNR, дБ</label>
+      <div class="snr"><input type="range" id="snr" min="-10" max="40" step="1" value="15"><output id="snrv">15 дБ</output></div>
+      <div class="row">
+        <div><label for="count">Відліків</label><input type="number" id="count" min="128" max="4096" value="512"></div>
+        <div><label for="seed">Seed</label><input type="number" id="seed" min="0" max="4294967295" value="42"></div>
+      </div>
+      <button id="go">Запустити аналіз</button>
+      <p class="note">Класифікатор отримує лише I/Q-відліки, без мітки та SNR.</p>
+    </form>
+    <form class="card" id="find">
+      <h2>Знайти результат</h2>
+      <label for="uuid">UUID експерименту</label>
+      <input id="uuid" class="mono" placeholder="xxxxxxxx-xxxx-…" required>
+      <button class="secondary">Знайти</button>
+    </form>
+  </div>
+  <section class="card" id="out"><h2>Результат</h2><p class="empty">Задайте параметри й запустіть аналіз.</p></section>
+  <section class="card wide"><h2>Історія цієї сесії</h2>
+    <table><thead><tr><th>Час</th><th>Клас</th><th>SNR</th><th>Seed</th><th>Прогноз</th><th>Статус</th><th>мс</th></tr></thead>
+    <tbody id="hist"><tr><td colspan="7" class="empty">Поки порожньо</td></tr></tbody></table>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const out = $('out'), hist = [], FEAT = ['|m₂|', '|m₄|', '|m₈|', 'var P'];
+$('snr').oninput = () => $('snrv').textContent = $('snr').value + ' дБ';
+
+async function api(method, path, body) {
+  const t = performance.now();
+  const r = await fetch(path, {method, headers: {'Content-Type': 'application/json'}, body: body && JSON.stringify(body)});
+  let data; try { data = await r.json(); } catch { data = {error: 'invalid response'}; }
+  return {status: r.status, data, ms: Math.round(performance.now() - t)};
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function show(res) {
+  const {status, data: d, ms} = res;
+  if (status >= 400) {
+    out.innerHTML = `<h2>Результат</h2><div class="error"><b>HTTP ${status}</b>${esc(d.error || '')}</div>
+      <p class="note">${status === 503 ? 'Сервіс недоступний або Circuit Breaker відкритий; спробуйте через 5 с.' : ''}</p>`;
+    return;
+  }
+  const p = d.parameters, sep = Math.max(0, Math.min(1, d.separation));
+  out.innerHTML = `<h2>Результат</h2>
+    <div class="verdict"><span class="pred">${esc(d.prediction)}</span>
+      <span class="badge ${d.correct ? 'ok' : 'bad'}">${d.correct ? '✓ збігається з істинним класом' : '✗ помилка: істинний ' + esc(p.modulation)}</span></div>
+    <dl>
+      <dt>Параметри</dt><dd>${esc(p.modulation)}, SNR ${p.snr_db} дБ, ${p.count} відліків, seed ${p.seed}</dd>
+      <dt>Розділеність</dt><dd>${sep.toFixed(3)}<div class="bar"><i style="width:${sep * 100}%"></i></div></dd>
+      <dt>Ознаки</dt><dd>${d.features.map((v, i) => FEAT[i] + ' = ' + v.toFixed(3)).join(' · ')}</dd>
+      <dt>Модель</dt><dd>${esc(d.model)}</dd>
+      <dt>UUID</dt><dd class="mono">${esc(d.id)}</dd>
+      <dt>Створено</dt><dd>${new Date(d.created_at).toLocaleString('uk-UA')}${ms != null ? ` · відповідь за ${ms} мс` : ''}</dd>
+    </dl>
+    <p class="note">Розділеність — відносна відстань між двома найближчими класами, а не ймовірність.</p>`;
+}
+
+function record(p, res) {
+  hist.unshift({t: new Date().toLocaleTimeString('uk-UA'), p, res});
+  $('hist').innerHTML = hist.slice(0, 15).map((h, i) => {
+    const d = h.res.data, ok = h.res.status < 400;
+    return `<tr class="${ok ? 'click' : ''}" data-i="${i}"><td>${h.t}</td><td>${esc(h.p.modulation)}</td><td>${h.p.snr_db}</td><td>${h.p.seed}</td>
+      <td>${ok ? esc(d.prediction) : '—'}</td>
+      <td>${ok ? (d.correct ? '<span class="badge ok">✓</span>' : '<span class="badge bad">✗</span>') : `<span class="badge bad">${h.res.status}</span>`}</td><td>${h.res.ms}</td></tr>`;
+  }).join('');
+}
+$('hist').onclick = e => { const tr = e.target.closest('tr.click'); if (tr) show(hist[tr.dataset.i].res); };
+
+$('run').onsubmit = async e => {
+  e.preventDefault(); $('go').disabled = true; $('go').textContent = 'Виконується…';
+  const p = {modulation: $('mod').value, snr_db: +$('snr').value, count: +$('count').value, seed: +$('seed').value};
+  let res;
+  try { res = await api('POST', '/v1/analyses', p); } catch { res = {status: 0, data: {error: 'gateway недоступний'}, ms: 0}; }
+  show(res); record(p, res);
+  $('go').disabled = false; $('go').textContent = 'Запустити аналіз';
+};
+async function find(id) {
+  let res;
+  try { res = await api('GET', '/v1/analyses/' + encodeURIComponent(id.trim())); } catch { res = {status: 0, data: {error: 'gateway недоступний'}}; }
+  res.ms = null; show(res);
+}
+$('find').onsubmit = e => { e.preventDefault(); find($('uuid').value); };
+const q = new URLSearchParams(location.search).get('id');
+if (q) { $('uuid').value = q; find(q); }
+</script>
+</body>
+</html>

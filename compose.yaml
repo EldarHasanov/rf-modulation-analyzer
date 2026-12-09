@@ -1,0 +1,36 @@
+name: rfma
+services:
+  gateway:
+    build: .
+    command: ["python", "-m", "rfma.gateway"]
+    ports:
+      - "127.0.0.1:8080:8000"
+    depends_on:
+      signal:
+        condition: service_healthy
+      classifier:
+        condition: service_healthy
+      results:
+        condition: service_healthy
+  signal:
+    build: .
+    command: ["python", "-m", "rfma.generator"]
+    healthcheck: &health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+  classifier:
+    build: .
+    command: ["python", "-m", "rfma.classifier"]
+    healthcheck: *health
+  results:
+    build: .
+    command: ["python", "-m", "rfma.results"]
+    environment:
+      DB_PATH: /data/results.sqlite3
+    volumes:
+      - results_data:/data
+    healthcheck: *health
+volumes:
+  results_data:

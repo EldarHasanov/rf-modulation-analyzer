@@ -1,0 +1,120 @@
+openapi: 3.0.3
+info:
+  title: RFMA API (external and internal contracts)
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+paths:
+  /:
+    get:
+      summary: Minimal web UI (gateway); uses only the public API below
+      responses:
+        '200': {description: HTML page, content: {text/html: {schema: {type: string}}}}
+  /health:
+    get:
+      summary: Process liveness (all services)
+      responses:
+        '200': {description: Process is running}
+  /v1/analyses:
+    post:
+      summary: Run synthetic signal analysis (gateway)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Parameters'}
+      responses:
+        '201': {description: Analysis stored, content: {application/json: {schema: {$ref: '#/components/schemas/Result'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+        '504': {$ref: '#/components/responses/Error'}
+  /v1/analyses/{id}:
+    get:
+      summary: Read stored analysis (gateway)
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: Stored analysis, content: {application/json: {schema: {$ref: '#/components/schemas/Result'}}}}
+        '404': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+        '504': {$ref: '#/components/responses/Error'}
+  /v1/signals:
+    servers: [{url: 'http://signal:8000'}]
+    post:
+      summary: Generate samples
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Parameters'}}}
+      responses:
+        '200': {description: IQ samples, content: {application/json: {schema: {$ref: '#/components/schemas/IQ'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+  /v1/predictions:
+    servers: [{url: 'http://classifier:8000'}]
+    post:
+      summary: Classify IQ without true label
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/IQ'}}}
+      responses:
+        '200': {description: Prediction, content: {application/json: {schema: {$ref: '#/components/schemas/Prediction'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /v1/results:
+    servers: [{url: 'http://results:8000'}]
+    post:
+      summary: Persist result
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Result'}}}
+      responses:
+        '201': {description: Stored result, content: {application/json: {schema: {$ref: '#/components/schemas/Result'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /v1/results/{id}:
+    servers: [{url: 'http://results:8000'}]
+    get:
+      summary: Read result
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: Stored result, content: {application/json: {schema: {$ref: '#/components/schemas/Result'}}}}
+        '404': {$ref: '#/components/responses/Error'}
+components:
+  parameters:
+    Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+  responses:
+    Error:
+      description: Error
+      content: {application/json: {schema: {type: object, required: [error], properties: {error: {type: string}}}}}
+  schemas:
+    Parameters:
+      type: object
+      required: [modulation]
+      properties:
+        modulation: {type: string, enum: [BPSK, QPSK, 8PSK, 16QAM]}
+        snr_db: {type: number, minimum: -10, maximum: 40, default: 15}
+        count: {type: integer, minimum: 128, maximum: 4096, default: 512}
+        seed: {type: integer, minimum: 0, maximum: 4294967295, default: 42}
+    IQ:
+      type: object
+      required: [iq]
+      properties:
+        iq: {type: array, minItems: 128, maxItems: 4096, items: {type: array, minItems: 2, maxItems: 2, items: {type: number, minimum: -1000000, maximum: 1000000}}}
+    Prediction:
+      type: object
+      required: [prediction, separation, features, model]
+      properties:
+        prediction: {type: string, enum: [BPSK, QPSK, 8PSK, 16QAM]}
+        separation: {type: number, minimum: 0, maximum: 1}
+        features: {type: array, minItems: 4, maxItems: 4, items: {type: number}}
+        model: {type: string}
+    Result:
+      allOf:
+        - {$ref: '#/components/schemas/Prediction'}
+        - type: object
+          required: [id, created_at, parameters, correct]
+          properties:
+            id: {type: string, format: uuid}
+            created_at: {type: string, format: date-time}
+            parameters: {$ref: '#/components/schemas/Parameters'}
+            correct: {type: boolean}
